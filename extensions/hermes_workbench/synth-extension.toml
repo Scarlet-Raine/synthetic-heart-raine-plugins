@@ -1,0 +1,156 @@
+schema = 1
+
+[extension]
+id = "scarlet-raine/hermes_workbench"
+name = "Hermes Workbench"
+description = "Optional bridge to the local Hermes Workbench broker: a few external work cards in verified private owner turns, one narrow advisory hermes_feedback action, and a change-only private work review turn."
+author = "Scarlet-Raine"
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-21"
+notes = [
+    "First release as an extension: cards via prompt.contribute current_turn slot, hermes_feedback via actions.provide / interface.action, private work review via turns.request.",
+]
+
+[compat]
+core_api = ">=0.1,<1"
+
+[entry]
+module = "ext_main"
+function = "main"
+
+[provides]
+actions = ["hermes_feedback"]
+
+[[provides.interfaces]]
+id = "hermes_workbench"
+paths = ["hermes_workbench/{chat}"]
+user_facing = false
+actions = ["hermes_feedback"]
+
+[permissions]
+capabilities = [
+    "log",
+    "config",
+    "prompt.contribute",
+    "actions.provide",
+    "turns.request",
+    "interfaces.register",
+]
+
+[config.HERMES_WORKBENCH_ENABLED]
+safety = "unsafe"
+type = "bool"
+label = "Hermes Workbench"
+description = "Opt-in read path: show a few external Hermes work cards in verified private chats with this interface's owner. Off by default; the broker is independently off by default."
+default = false
+
+[config.HERMES_WORKBENCH_ADVISORY_ENABLED]
+safety = "unsafe"
+type = "bool"
+label = "Hermes Workbench Advisory Action"
+description = "Opt-in return channel: expose the narrow hermes_feedback action and accept its dispatch in verified private owner turns (and private work review turns). Off by default. Advisory notes only."
+default = false
+
+[config.HERMES_WORKBENCH_REVIEW_ENABLED]
+safety = "unsafe"
+type = "bool"
+label = "Hermes Workbench Private Review"
+description = "Opt-in change-only background review turn on the extension's own interface. Requires the workbench and advisory modes. Off by default."
+default = false
+
+[config.HERMES_WORKBENCH_BROKER_TOKEN]
+safety = "unsafe"
+type = "string"
+label = "Hermes Workbench Synth Broker Token"
+description = "Loopback broker credential for this SyntH instance (the b17 synth token). URL-safe 32-128 characters. Stored masked and never logged."
+sensitive = true
+default = ""
+
+[config.HERMES_WORKBENCH_BROKER_PORT]
+advanced = true
+safety = "unsafe"
+type = "int"
+label = "Hermes Workbench Broker Port"
+description = "Local loopback broker port (default 41837)."
+default = 41837
+
+[config.HERMES_WORKBENCH_BROKER_TIMEOUT]
+advanced = true
+safety = "safe"
+type = "float"
+label = "Hermes Workbench Broker Timeout (s)"
+description = "Loopback request timeout in seconds (default 0.4)."
+default = 0.4
+
+[config.HERMES_WORKBENCH_OPT_IN_PATHS]
+safety = "unsafe"
+type = "string"
+label = "Hermes Workbench Opt-In Conversations"
+description = "Comma- or newline-separated exact interface_path values the human has opted into work awareness. Empty means no chat is opted in. A path also has to be a verified private chat with the interface trainer."
+default = ""
+
+[config.HERMES_WORKBENCH_CARDS_LIMIT]
+advanced = true
+safety = "safe"
+type = "int"
+label = "Hermes Workbench Cards Per Turn"
+description = "Maximum cards shown per current turn (capped at 3)."
+default = 3
+
+[config.HERMES_WORKBENCH_ACTIVE_MINUTES]
+advanced = true
+safety = "safe"
+type = "int"
+label = "Hermes Workbench Active Window (minutes)"
+description = "A non-completed card is marked active until this many minutes since its last update."
+default = 90
+
+[config.HERMES_WORKBENCH_DISPLAY_WINDOW_HOURS]
+advanced = true
+safety = "safe"
+type = "int"
+label = "Hermes Workbench Display Window (hours)"
+description = "Cards older than this are not shown even if the broker has not expired them yet."
+default = 24
+
+[config.HERMES_WORKBENCH_REFRESH_SECONDS]
+advanced = true
+safety = "safe"
+type = "int"
+label = "Hermes Workbench Snapshot Refresh (s)"
+description = "How often the background refresh loop pulls a fresh snapshot cache."
+default = 30
+
+[config.HERMES_WORKBENCH_REVIEW_INTERVAL_SECONDS]
+advanced = true
+safety = "safe"
+type = "int"
+label = "Hermes Workbench Review Poll (s)"
+description = "How often the review scheduler checks the cached snapshot for changed work."
+default = 300
+
+[config.HERMES_WORKBENCH_REVIEW_QUIET_SECONDS]
+advanced = true
+safety = "safe"
+type = "int"
+label = "Hermes Workbench Review Quiet Period (s)"
+description = "A changed revision waits this long after its update before a private review may pick it up."
+default = 1800
+
+[config.HERMES_WORKBENCH_REVIEW_COOLDOWN_SECONDS]
+advanced = true
+safety = "safe"
+type = "int"
+label = "Hermes Workbench Review Cooldown (s)"
+description = "Global minimum spacing between two private work review turns (default 30 minutes)."
+default = 1800
+
+[config.HERMES_WORKBENCH_FEEDBACK_COOLDOWN_SECONDS]
+advanced = true
+safety = "safe"
+type = "int"
+label = "Hermes Workbench Feedback Cooldown (s)"
+description = "Minimum spacing between two hermes_feedback dispatches from this instance."
+default = 30
