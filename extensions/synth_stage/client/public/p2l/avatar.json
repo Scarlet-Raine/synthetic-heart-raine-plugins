@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "character": "2b",
+  "model": "full_body1280.p2lrt",
+  "canvas": {
+    "width": 1280,
+    "height": 1280
+  },
+  "generated": "2026-12-02T02:57:00+01:00",
+  "export": {
+    "path": "G:\\dev\\avatar-2b-p2lrt\\work\\rig\\export_fullbody_ship\\full_body1280_variants_ship.p2lrt",
+    "report": "G:\\dev\\avatar-2b-p2lrt\\work\\rig\\export_fullbody_ship\\full_body1280_variants_ship.p2lrt.report.json",
+    "target": "p2lrt",
+    "compiler": "3.8.5",
+    "bytes": 3441364,
+    "sha256": "8eeb67dd626ea602558e7543bd51cd0fa4bfdbb817102dd55465435126dc128f",
+    "losses": [],
+    "header": "P2LRT major=2 (check_p2lrt.py: magic ok, major 2, compiler 3.8.5, losses 0)"
+  },
+  "source": {
+    "project": "G:\\dev\\avatar-2b-p2lrt\\work\\rig\\full_body1280_ship.psd2live",
+    "layered_psd": "G:\\dev\\avatar-2b-p2lrt\\work\\psd\\full_body1280_variants_ship.psd",
+    "layered_psd_sha256": "dbf7f11a6d19c7cc457cb16eaca2fadd1695e0a4e4cef4faa2a33590ee06c29f",
+    "user_edited_psd": "G:\\dev\\avatar-2b-p2lrt\\work\\psd\\full_body1280_variants.psd",
+    "user_edited_psd_sha256": "3a97a62c0204ede19a85da7aacb33e24c5566b564be452d69d6f436427ab3994",
+    "canvas": {
+      "width": 1280,
+      "height": 1280
+    },
+    "changes": [
+      "User cleaned the linked layer-mask density on back hair, front hair, topwear and handwear-l and removed edge ghosting; their edited PSD is unchanged by this pass.",
+      "Only edit made here: set mouth_open and eye_close-l visible in a copy of the edited PSD (pixel and mask data untouched), imported fresh with modifiers=full, and classified mouth_open/eye_close-l/r as toggles on ParamMouthOpenY/ParamEyeLOpen/ParamEyeROpen.",
+      "Project draw orders place neck 90 above topwear 60, handwear 70/80 above topwear 60, legwear 40 above bottomwear 30; neutral render confirms clean hair/fur/outfit with no holes."
+    ],
+    "unchanged": [
+      "No pixel or alpha-mask data was edited by Hermes; the earlier repaired/reordered variants were not shipped.",
+      "Earlier exports were left in place and no Synth instance was touched."
+    ]
+  },
+  "motions": {
+    "mode": "modifier-stack",
+    "export_setting": "p2lrt advanced=true (default); the target exposes no separate motions flag",
+    "clips_in_binary": 5,
+    "clip_ids": [
+      "modifier:m32:6d6f74696f6e (Idle, 12.0s, 13 curves)",
+      "modifier:m33:6d6f74696f6e (Blink, 1.2s, 2 curves)",
+      "modifier:m34:6d6f74696f6e (Nod, 1.58s, 8 curves)",
+      "modifier:m35:6d6f74696f6e (Shake, 1.67s, 5 curves)",
+      "modifier:m36:6d6f74696f6e (Talk, 6.04s, 10 curves)"
+    ],
+    "note": "The six state_* entries are host-side state ids. The p2lrt compiler reads motion from the modifier stack, so the CLIP chunk carries only the five modifier clips above; no state_* timeline clips are embedded."
+  },
+  "roles": {
+    "source_project": "no parameter-role operation is exposed by the PSD2Live MCP; no role assignment was made in the project",
+    "exported_binary": "ROLE chunk contains LipSync -> ParamMouthOpenY (parameter index 29), written by the exporter from its standard role table"
+  },
+  "expressions": {
+    "project_count": 13,
+    "project_ids": [
+      "smile",
+      "sad",
+      "angry",
+      "surprised",
+      "shy",
+      "sleepy",
+      "gloom",
+      "expr_idle",
+      "expr_think",
+      "expr_touch",
+      "expr_write",
+      "expr_talk",
+      "expr_skin_change"
+    ],
+    "binary_count": 7,
+    "binary_ids": [
+      "smile",
+      "sad",
+      "angry",
+      "surprised",
+      "shy",
+      "sleepy",
+      "gloom"
+    ],
+    "note": "The six expr_* identities were created neutral with zero entries; the p2lrt writer drops expressions with no parameter entries, so they remain in the .psd2live but are not in the EXPR chunk."
+  },
+  "states": [
+    {
+      "clip": "state_idle",
+      "expression": "expr_idle",
+      "motion": "Idle",
+      "motion_id": "modifier:m32:6d6f74696f6e",
+      "loop": true,
+      "one_shot": false,
+      "layerBounds": {
+        "face": [
+          565,
+          73,
+          705,
+          243
+        ],
+        "neck": [
+          591,
+          181,
+          698,
+          314
+        ]
+      }
+    },
+    {
+      "clip": "state_think",
+      "expression": "expr_think",
+      "motion": "Shake",
+      "motion_id": "modifier:m35:6d6f74696f6e",
+      "loop": true,
+      "one_shot": false,
+      "layerBounds": {
+        "face": [
+          565,
+          73,
+          705,
+          243
+        ],
+        "eyebrow": [
+          585,
+          139,
+          689,
+          154
+        ]
+      }
+    },
+    {
+      "clip": "state_touch",
+      "expression": "expr_touch",
+      "motion": "Nod",
+      "motion_id": "modifier:m34:6d6f74696f6e",
+      "loop": false,
+      "one_shot": true,
+      "layerBounds": {
+        "face": [
+          565,
+          73,
+          705,
+          243
+        ],
+        "eyelash": [
+          579,
+          152,
+          698,
+          183
+        ]
+      }
+    },
+    {
+      "clip": "state_write",
+      "expression": "expr_write",
+      "motion": "Idle",
+      "motion_id": "modifier:m32:6d6f74696f6e",
+      "loop": false,
+      "one_shot": true,
+      "layerBounds": {
+        "face": [
+          565,
+          73,
+          705,
+          243
+        ],
+        "eyewhite": [
+          587,
+          155,
+          690,
+          175
+        ]
+      }
+    },
+    {
+      "clip": "state_talk",
+      "expression": "expr_talk",
+      "motion": "Talk",
+      "motion_id": "modifier:m36:6d6f74696f6e",
+      "loop": true,
+      "one_shot": false,
+      "layerBounds": {
+        "face": [
+          565,
+          73,
+          705,
+          243
+        ],
+        "mouth close": [
+          626,
+          208,
+          659,
+          229
+        ]
+      },
+      "note": "Mouth opening is driven by p2l_lip_sync(level), not by keyframes in this clip."
+    },
+    {
+      "clip": "state_skin_change",
+      "expression": "expr_skin_change",
+      "motion": "Blink",
+      "motion_id": "modifier:m33:6d6f74696f6e",
+      "loop": false,
+      "one_shot": true,
+      "layerBounds": {
+        "face": [
+          565,
+          73,
+          705,
+          243
+        ],
+        "topwear": [
+          422,
+          243,
+          862,
+          530
+        ]
+      }
+    }
+  ],
+  "limitations": [
+    "Six expr_* expressions have no entries and therefore do not reach the p2lrt EXPR chunk; add real parameter entries before shipping them as expressions.",
+    "No state_* clips are embedded; the five modifier clips are the motion content of this export.",
+    "Visual verification used PSD2Live's own rig renderer, not the target player."
+  ]
+}

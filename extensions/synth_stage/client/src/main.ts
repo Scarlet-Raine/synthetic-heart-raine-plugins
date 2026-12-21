@@ -3,9 +3,11 @@ import { createApp } from 'vue'
 
 import App from './App.vue'
 import { useAudioStore } from './stores/audio'
+import { useAvatarStore } from './stores/avatar'
 import { useChatStore } from './stores/chat'
 import { useConnectionStore } from './stores/connection'
 import { useMicStore } from './stores/mic'
+import { useSettingsStore } from './stores/settings'
 
 import '@unocss/reset/tailwind.css'
 import 'uno.css'
@@ -20,7 +22,9 @@ app.mount('#app')
 // smoke scripts under scripts/ drive the stores directly.
 ;(window as typeof window & { __stage?: unknown }).__stage = {
   audio: useAudioStore(),
+  avatar: useAvatarStore(),
   chat: useChatStore(),
   mic: useMicStore(),
   connection: useConnectionStore(),
+  settings: useSettingsStore(),
 }
