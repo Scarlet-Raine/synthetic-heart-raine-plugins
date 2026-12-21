@@ -1,0 +1,65 @@
+schema = 1
+
+[extension]
+id = "scarlet-raine/scene_context"
+name = "Current Scene"
+description = "A small, opt-in spatial-continuity tracker for direct human conversations: keeps place, positions, activity and a directional relation per chat, updates them in Recon (preflight) and after delivered replies (postflight), and shows the scene inside the Reality Anchor."
+author = "Scarlet-Raine"
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-21"
+notes = [
+    "First release as an extension: per-chat current scene through prompt.contribute, recon.instruction/recon.contribute, debrief.contribute and model.complete.",
+]
+
+[compat]
+core_api = ">=0.1,<1"
+
+[entry]
+module = "ext_main"
+function = "main"
+
+[[provides.recon]]
+key = "scene_context"
+instruction = "Return {\"changes\":[]}."
+priority = 0
+
+[permissions]
+capabilities = [
+    "log",
+    "config",
+    "core.info",
+    "prompt.contribute",
+    "recon.contribute",
+    "debrief.contribute",
+    "model.complete",
+]
+
+[config.SCENE_CONTEXT_ENABLED]
+safety = "unsafe"
+type = "bool"
+label = "Current Scene (opt in)"
+description = "Opt in to scene tracking. Adds extraction work to Recon and may require a preflight model call. Off by default; disabling skips all scene tracking calls and injection."
+default = false
+
+[config.SCENE_CONTEXT_MAX_AGE_SECONDS]
+safety = "safe"
+type = "int"
+label = "Scene field lifetime (s)"
+description = "Expire individual spatial facts after this many seconds without fresh evidence."
+default = 21600
+
+[config.SCENE_CONTEXT_POSTFLIGHT_ENABLED]
+safety = "unsafe"
+type = "bool"
+label = "Track own movements (extra LLM call)"
+description = "Separate opt-in: make an additional paid model call after new delivered replies to track Synth's enacted movements. Requires Current Scene enabled. Off by default."
+default = false
+
+[config.SCENE_CONTEXT_POSTFLIGHT_TIMEOUT_SECONDS]
+safety = "safe"
+type = "int"
+label = "Postflight timeout (s)"
+description = "Budget for the extra scene-tracking model call. The call is best-effort: on expiry it is cancelled and the reply is unaffected. Raise it on slow or encrypted endpoints where a 5 s budget kept expiring."
+default = 10
