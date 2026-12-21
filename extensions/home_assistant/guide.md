@@ -15,7 +15,7 @@ disabled, and if Home Assistant is down every action simply returns a clean erro
 2. **Paste it into *Home Assistant Token*** below. It is stored masked and never logged.
    The extension does nothing while this field is empty.
 3. **Check *Home Assistant URL*** (default `http://192.168.1.25:8123`).
-4. **Pick what Synth may see** in *House State Entities*: entity ids or wildcards,
+4. **Pick what Synth may see** in *House State Entities*: entity ids or wildcards (use *House State Excluded Entities* to drop single entities the list would otherwise match),
    comma-separated (`sensor.*_temperature, light.*, person.*`). That selection becomes one
    short line inside every prompt, e.g. *living room 21.4 C, 3 lights on, nobody home*.
 5. **Decide what Synth may touch** in *Allowed Service Domains* / *Denied Service

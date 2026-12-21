@@ -7,6 +7,13 @@ description = "Lets the synth see the house and act on it through Home Assistant
 author = "Scarlet-Raine"
 
 [[changelog]]
+version = "0.1.3"
+date = "2026-12-21"
+notes = [
+    "A new setting, House State Excluded Entities, drops single entities from the house-state block without narrowing the include list (a wall-mounted phone's screensaver sensor no longer rides along in every prompt while the other binary sensors stay).",
+]
+
+[[changelog]]
 version = "0.1.2"
 date = "2026-12-07"
 notes = [
@@ -93,6 +100,13 @@ type = "string"
 label = "House State Entities"
 description = "Comma-separated entity ids or wildcard patterns included in the house-state block."
 default = "sensor.*_temperature,sensor.*_humidity,light.*,switch.*,person.*,cover.*,climate.*,binary_sensor.*"
+
+[config.HASS_AWARENESS_EXCLUDE]
+safety = "unsafe"
+type = "string"
+label = "House State Excluded Entities"
+description = "Comma-separated entity ids or wildcard patterns left out of the house-state block even when the list above matches them. Use it to drop one noisy entity without narrowing a broad pattern: excluding 'binary_sensor.iphone_kiosk_screensaver' keeps every other binary_sensor."
+default = ""
 
 [config.HASS_AWARENESS_MAX_CHARS]
 advanced = true

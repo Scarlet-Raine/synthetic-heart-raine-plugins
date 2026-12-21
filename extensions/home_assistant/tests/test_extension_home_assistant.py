@@ -449,3 +449,38 @@ def test_tls_is_verified_only_when_asked() -> None:
     ha.SETTINGS = {"HASS_VERIFY_TLS": True}
     assert plugin.tls() is None  # aiohttp: verify
     ha.SETTINGS = {}
+
+
+def _house_state_with(monkeypatch: pytest.MonkeyPatch, **settings: Any) -> str:
+    states = {
+        "binary_sensor.iphone_kiosk_screensaver": {
+            "state": "off",
+            "attributes": {"friendly_name": "iPhone Kiosk Screensaver"},
+        },
+        "binary_sensor.front_door": {
+            "state": "on",
+            "attributes": {"friendly_name": "Front Door"},
+        },
+        "person.raine": {"state": "home", "attributes": {"friendly_name": "raineadmin"}},
+    }
+    monkeypatch.setattr(ha, "SETTINGS", {"HASS_AWARENESS_ENTITIES": "binary_sensor.*,person.*", **settings})
+    bridge = ha.HomeAssistant()
+    bridge._client._states = states
+    return bridge._render_house_state()
+
+
+def test_an_excluded_entity_leaves_the_house_state_block(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = _house_state_with(
+        monkeypatch, HASS_AWARENESS_EXCLUDE="binary_sensor.iphone_kiosk_screensaver"
+    )
+    assert "Kiosk" not in text
+    assert "Front Door on" in text and "raineadmin home" in text
+
+
+def test_without_an_exclusion_the_block_is_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert "Kiosk Screensaver off" in _house_state_with(monkeypatch)
+
+
+def test_exclusion_accepts_wildcards(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = _house_state_with(monkeypatch, HASS_AWARENESS_EXCLUDE="binary_sensor.iphone_*")
+    assert "Kiosk" not in text and "Front Door on" in text
