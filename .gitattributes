@@ -1,0 +1,5 @@
+# Keep shell scripts and the workflow LF so a Windows checkout can run bash and Python.
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
