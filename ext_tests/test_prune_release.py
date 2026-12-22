@@ -102,7 +102,7 @@ def test_the_workflow_uses_the_script_and_the_listing_failure_is_reported(
     tmp_path: Path,
 ) -> None:
     workflow = (ROOT / ".github" / "workflows" / "publish.yml").read_text(encoding="utf-8")
-    assert 'python3 scripts/prune_release.py "$TAG" dist' in workflow
+    assert 'python scripts/prune_release.py "$TAG" dist' in workflow
     # it runs after the upload, so a failed upload never leaves a release without packages
     assert workflow.index("gh release upload") < workflow.index("prune_release.py")
 

@@ -43,8 +43,11 @@ env:
 
 jobs:
   publish:
-    runs-on: ubuntu-24.04
+    runs-on: windows-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Channel
         id: channel
@@ -65,6 +68,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'repository_dispatch' && steps.channel.outputs.branch || '' }}
+
+      # SyntH's docs tree has paths over Windows' 260-character limit.
+      - name: Enable Git long paths
+        run: git config --global core.longpaths true
 
       # The packer (core/extensions) and the gateway the tests run against live in the SyntH
       # repository. The repository variable SYNTH_CORE_REF overrides which ref of it is built (for example
@@ -99,6 +106,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The packaging helpers below run on Python directly; install the 3.12 that the
+      # extensions' bundled libraries are tagged for.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       - name: Publisher key
         if: github.event_name != 'pull_request'
@@ -120,7 +132,7 @@ jobs:
           umask 077
           # The secret is the key file (a PEM) or its base64. A PEM pasted with leading blanks,
           # CRLF line ends or on one line is put back in shape; nothing of it is ever printed.
-          python3 - <<'PY'
+          python - <<'PY'
           import base64, os, re, sys
           raw = os.environ["KEY_SECRET"].replace("\r", "")
           found = re.search(r"-----BEGIN ([A-Z ]+)-----(.*?)-----END \1-----", raw, re.S)
@@ -140,7 +152,9 @@ jobs:
           with open(os.path.join(os.environ["RUNNER_TEMP"], "publisher.key"), "w") as out:
               out.write(data)
           PY
-          echo "SYNTH_PUBLISHER_KEY_FILE=$RUNNER_TEMP/publisher.key" >> "$GITHUB_ENV"
+          # A forward-slash path works in Git Bash, Python and uv on the Windows runner.
+          key_path="$(python -c 'import os; print(os.path.join(os.environ["RUNNER_TEMP"], "publisher.key").replace(chr(92), "/"))')"
+          echo "SYNTH_PUBLISHER_KEY_FILE=$key_path" >> "$GITHUB_ENV"
 
       # The extensions' own tests run against the Core's gateway, in the Core's environment.
       - name: Test the extensions
@@ -210,7 +224,7 @@ jobs:
             echo
             echo "| Extension | Version | Platform | Size |"
             echo "| --- | --- | --- | --- |"
-            python3 - <<'PY'
+            python - <<'PY'
           import json
           for p in json.load(open("dist/synth-repo.json"))["packages"]:
               print(f"| `{p['id']}` | {p['version']} | {p['platform']} | {p['size'] / 1e6:.1f} MB |")
@@ -229,7 +243,7 @@ jobs:
 
           # An extension that is no longer built must not stay in the release (uploading only
           # adds and overwrites). Refuses to run without a finished catalog in dist/.
-          python3 scripts/prune_release.py "$TAG" dist
+          python scripts/prune_release.py "$TAG" dist
 
       # After the release, so a mod.io problem (an expired token) never holds the release back;
       # it does turn the run red, so it is noticed. Nothing is changed for a version that is
