@@ -69,6 +69,10 @@ jobs:
         with:
           ref: ${{ github.event_name == 'repository_dispatch' && steps.channel.outputs.branch || '' }}
 
+      # SyntH's docs tree has paths over Windows' 260-character limit.
+      - name: Enable Git long paths
+        run: git config --global core.longpaths true
+
       # The packer (core/extensions) and the gateway the tests run against live in the SyntH
       # repository. The repository variable SYNTH_CORE_REF overrides which ref of it is built (for example
       # the branch that still holds the extension platform before it is merged).
