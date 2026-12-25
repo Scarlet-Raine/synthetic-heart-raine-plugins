@@ -1,5 +1,6 @@
 import asyncio
 import importlib
+import sys
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -15,6 +16,8 @@ KEY = "secret-test-credential"
 @pytest.fixture
 def app(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT))
+    for stale in ("transport", "ext_main"):
+        sys.modules.pop(stale, None)
     return importlib.import_module("ext_main")
 
 
