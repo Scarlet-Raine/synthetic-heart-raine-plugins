@@ -1,0 +1,47 @@
+schema = 1
+[extension]
+id = "scarlet-raine/chutes"
+name = "Chutes (TEE)"
+author = "Scarlet-Raine"
+description = "Pinned Chutes inference for Cortex and Iris with optional end-to-end encryption."
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-25"
+notes = ["Extract the Chutes provider from Synthetic Heart #441, with strict model selection and optional E2EE."]
+
+[compat]
+core_api = ">=0.1,<1"
+[entry]
+module = "ext_main"
+function = "main"
+[permissions]
+capabilities = ["config", "endpoints.manage", "endpoints.protocol"]
+network = ["llm.chutes.ai:443", "api.chutes.ai:443"]
+[provides]
+endpoints = ["chutes"]
+[[provides.protocols]]
+name = "chutes"
+ops = ["chat", "models", "capabilities", "health", "ping", "vision"]
+[python]
+requirements = ["httpx>=0.27,<1", "chutes-e2ee==0.1.0", "pqcrypto==0.4.0"]
+[config.CHUTES_API_KEY]
+type = "string"
+safety = "unsafe"
+sensitive = true
+label = "Direct Chutes API key"
+[config.CHUTES_MODEL]
+type = "string"
+safety = "unsafe"
+label = "Exact model ID (no fallback)"
+default = "dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-TEE"
+[config.CHUTES_E2EE]
+type = "bool"
+safety = "unsafe"
+label = "Require end-to-end encryption"
+default = true
+[config.CHUTES_REASONING]
+type = "string"
+safety = "safe"
+label = "Reasoning effort: default, none, low, medium, high or max"
+default = "default"

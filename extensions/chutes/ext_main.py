@@ -1,0 +1,214 @@
+"""Direct Chutes endpoint. Only the extension owns the inference credentials."""
+
+import asyncio
+import base64
+import json
+from pathlib import Path
+
+import httpx
+from synth_sdk.rpc import ErrorCode, RpcError
+
+import transport
+
+
+def unavailable(reason):
+    return RpcError(ErrorCode.UNAVAILABLE, reason)
+
+
+async def catalogue(key, pin, encrypted):
+    async with httpx.AsyncClient(timeout=15, trust_env=False) as client:
+        response = await client.get(
+            transport.DEFAULT_BASE_URL + "/models",
+            headers={"Authorization": "Bearer " + key},
+        )
+        response.raise_for_status()
+        rows = response.json()["data"]
+    entry = next((row for row in rows if row.get("id") == pin), None)
+    if entry is None:
+        raise unavailable(
+            "Pinned model is unavailable. Check CHUTES_MODEL and probe again."
+        )
+    if encrypted:
+        try:
+            transport.validate_e2ee_model(pin, [entry])
+        except ValueError:
+            raise unavailable(
+                "The pinned model does not declare confidential compute."
+            ) from None
+    spec = entry.get("model_spec") or {}
+    inputs = entry.get("input_modalities") or spec.get("input_modalities") or ["text"]
+    caps = entry.get("capabilities") or spec.get("capabilities") or {}
+    vision = (
+        "image" in inputs
+        or (isinstance(caps, dict) and caps.get("vision") is True)
+        or (isinstance(caps, list) and "vision" in caps)
+    )
+    return {
+        "id": pin,
+        "name": entry.get("name") or pin,
+        "input_modalities": inputs,
+        "capabilities": {"cortex": True, "vision": vision},
+    }
+
+
+def reasoning(body, effort):
+    if effort in (None, "", "default"):
+        return
+    if effort not in ("none", "low", "medium", "high", "max"):
+        raise unavailable("Invalid CHUTES_REASONING setting.")
+    enabled = effort != "none"
+    body["chat_template_kwargs"] = {"enable_thinking": enabled, "thinking": enabled}
+    if enabled:
+        body["reasoning_effort"] = "high" if effort == "medium" else effort
+
+
+async def complete(key, encrypted, body):
+    wire = transport.build_async_e2ee_transport(key) if encrypted else None
+    async with httpx.AsyncClient(
+        transport=wire, timeout=300, trust_env=False
+    ) as client:
+        response = await client.post(
+            transport.DEFAULT_BASE_URL + "/chat/completions",
+            headers={"Authorization": "Bearer " + key},
+            json=body,
+        )
+        response.raise_for_status()
+        data = response.json()
+    choice = data["choices"][0]
+    message = choice["message"]
+    content = message.get("content") or ""
+    if message.get("tool_calls"):
+        actions = []
+        for call in message["tool_calls"]:
+            fn = call["function"]
+            args = json.loads(fn.get("arguments") or "{}")
+            if not isinstance(args, dict):
+                raise unavailable("Invalid tool arguments.")
+            actions.append({"type": fn["name"], "payload": args})
+        result = {"actions": actions}
+        if content and not any(
+            a["type"] == "send_message" or a["type"].startswith("message_")
+            for a in actions
+        ):
+            result["message"] = content
+        content = json.dumps(result, ensure_ascii=False)
+    usage = data.get("usage") or {}
+    counts = {k: v for k, v in usage.items() if isinstance(v, int)}
+    cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
+    if isinstance(cached, int):
+        counts["cached_tokens"] = cached
+    return {
+        "content": content,
+        "model": body["model"],
+        "usage": counts,
+        "finish_reason": choice.get("finish_reason") or "stop",
+    }
+
+
+async def request(ctx, op, args):
+    key = await ctx.config.get("CHUTES_API_KEY")
+    pin = str(await ctx.config.get("CHUTES_MODEL") or "").strip()
+    encrypted = await ctx.config.get("CHUTES_E2EE")
+    if not key or not isinstance(encrypted, bool) or transport.is_failover_alias(pin):
+        raise unavailable(
+            "Configure a direct account, encryption mode and exact model ID."
+        )
+    kwargs = args.get("kwargs") or {}
+    if any(
+        model and model != pin for model in (args.get("model"), kwargs.get("model"))
+    ):
+        raise unavailable(
+            "Requested model differs from CHUTES_MODEL. Re-probe the endpoint."
+        )
+    entry = await catalogue(key, pin, encrypted)
+    if op == "models":
+        return [entry]
+    if op == "health":
+        return True
+    if op == "capabilities":
+        return entry["capabilities"]
+    if op == "ping":
+        messages = [{"role": "user", "content": "Reply OK"}]
+    elif op == "vision":
+        path = Path(args["path"]).resolve(strict=True)
+        if (
+            not path.is_relative_to(ctx.data_dir.resolve() / "outbox")
+            or not path.is_file()
+        ):
+            raise unavailable("Expected a staged image.")
+        mime = args.get("mime_type") or "image/jpeg"
+        if mime not in ("image/png", "image/jpeg", "image/webp", "image/gif"):
+            raise unavailable("Unsupported image type.")
+        image = base64.b64encode(await asyncio.to_thread(path.read_bytes)).decode(
+            "ascii"
+        )
+        messages = [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": args.get("prompt") or "Describe the image.",
+                    },
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:{mime};base64,{image}"},
+                    },
+                ],
+            }
+        ]
+    elif op == "chat":
+        messages = args["messages"]
+    else:
+        raise RpcError(ErrorCode.METHOD_NOT_FOUND, "Unsupported Chutes operation")
+    body = {"messages": messages, "model": pin, "stream": False}
+    for field in (
+        "temperature",
+        "top_p",
+        "max_tokens",
+        "max_completion_tokens",
+        "stop",
+        "response_format",
+        "tools",
+        "tool_choice",
+        "parallel_tool_calls",
+        "frequency_penalty",
+        "presence_penalty",
+        "seed",
+    ):
+        if kwargs.get(field) is not None:
+            body[field] = kwargs[field]
+    reasoning(body, await ctx.config.get("CHUTES_REASONING"))
+    if op == "ping":
+        body["max_tokens"] = 32
+    answer = await complete(key, encrypted, body)
+    if op == "chat":
+        return answer
+    return {"ok": bool(answer["content"]), "text": answer["content"]}
+
+
+async def main(ctx):
+    async def dispatch(protocol, op, endpoint, api_key, args):
+        if protocol != "chutes" or endpoint.get("name") != "chutes":
+            raise unavailable("Use the extension-managed Chutes endpoint.")
+        try:
+            return await request(ctx, op, args)
+        except RpcError:
+            raise
+        except httpx.HTTPStatusError as exc:
+            raise unavailable(f"Chutes HTTP {exc.response.status_code}") from None
+        except Exception:
+            raise unavailable(
+                "Chutes request failed. Check the key, model and transport."
+            ) from None
+
+    ctx.protocols.on_request(dispatch)
+    if not (await ctx.endpoints.get("chutes")).get("exists"):
+        await ctx.endpoints.add(
+            "chutes",
+            "",
+            display_label="Chutes (TEE)",
+            protocol="chutes",
+            subsystem_map={"cortex": True, "vision": True},
+        )
+    await ctx.stopping.wait()
