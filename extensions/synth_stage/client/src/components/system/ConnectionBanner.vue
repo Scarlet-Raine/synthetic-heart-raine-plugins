@@ -17,7 +17,7 @@ const label = computed(() => {
 
 <template>
   <div
-    class="absolute right-3 top-3 flex items-center gap-2 rounded-full bg-black/40 px-3 py-1 text-xs text-white/80 backdrop-blur transition-opacity"
+    class="pointer-events-none absolute right-3 top-3 flex items-center gap-2 rounded-full bg-black/40 px-3 py-1 text-xs text-white/80 backdrop-blur transition-opacity"
     :class="connection.status === 'connected' ? 'opacity-0 hover:opacity-100' : 'opacity-100'"
   >
     <span

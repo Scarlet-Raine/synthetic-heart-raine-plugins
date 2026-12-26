@@ -13,7 +13,7 @@ const percent = computed(() => (props.progress == null ? null : Math.round(props
 
 <template>
   <Transition name="fade">
-    <div class="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-primary-950/90 text-primary-100 backdrop-blur-sm">
+    <div class="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-primary-950/90 text-primary-100 backdrop-blur-sm">
       <div class="text-lg font-medium tracking-wide">
         {{ label }}
       </div>

@@ -14,11 +14,80 @@ export interface KaradaAnimationState {
   [key: string]: unknown
 }
 
+// ── Renderer-neutral avatar state (Phase 1 contract) ────────────────────────
+//
+// The Karada state endpoint and the socket replay carry these alongside the VRM
+// fields until the legacy path is retired (Phase 5). Shapes mirror
+// `core/avatar_contract.py`; nothing dispatches them yet.
+
+export type AvatarRendererKind = 'p2lrt'
+
+/** `p2l` behavior names a rig manifest may enable (runtime bits 1, 2, 4, 8). */
+export type P2lBehavior = 'blink' | 'breathing' | 'gaze' | 'lip_sync'
+
+/** Parameter roles a manifest may bind to rig parameters. All optional. */
+export type P2lParameterRole =
+  | 'lip_sync'
+  | 'angle_x'
+  | 'angle_y'
+  | 'eye_l_open'
+  | 'eye_r_open'
+  | 'breath'
+
+/**
+ * `/skins/<skin>/avatar.json`, the manifest that sits beside the rig. It is the
+ * only place a logical Karada state becomes a p2l clip ID, so `clip_map.idle` is
+ * required.
+ */
+export interface P2lRigManifest {
+  version: 1
+  kind?: AvatarRendererKind
+  /** File name inside the skin folder, e.g. `avatar.p2lrt`. Not a path. */
+  rig: string
+  /** Logical state (`idle`, `think`, `touch`, `write`, `talk`, `skin_change`) -> clip ID. */
+  clip_map: Record<string, string>
+  /** Logical expression name -> p2l expression ID. */
+  expression_map?: Record<string, string>
+  /** Rig parameter names that drive host-side behavior. */
+  parameters?: Partial<Record<P2lParameterRole, string>>
+  behaviors?: P2lBehavior[]
+}
+
+/** The rig currently active on the character, as the state endpoint reports it. */
+export interface KaradaAvatarModelState {
+  kind: AvatarRendererKind
+  name?: string
+  url: string
+  hash?: string | null
+  clip_map?: Record<string, string>
+  expression_map?: Record<string, string>
+}
+
+export interface KaradaAvatarClipState {
+  state: string
+  clip_id: string
+  started_at: number
+  layer: number
+}
+
+export interface KaradaAvatarExpressionState {
+  id: string
+  intensity: number
+}
+
+export interface KaradaAvatarState {
+  avatar_model?: KaradaAvatarModelState | null
+  avatar_clip?: KaradaAvatarClipState | null
+  avatar_expressions?: KaradaAvatarExpressionState[] | null
+}
+
 export interface KaradaFullState {
   vrm_model?: { name?: string, url?: string } | null
   animation?: KaradaAnimationState | null
   face_values?: Record<string, number> | null
   audio?: Record<string, unknown> | null
+  /** Present once a p2l rig is the active avatar, alongside the VRM fields. */
+  avatar?: KaradaAvatarState | null
   [key: string]: unknown
 }
 

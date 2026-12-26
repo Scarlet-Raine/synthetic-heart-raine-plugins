@@ -13,6 +13,9 @@
 export interface SessionMessage {
   type: 'session'
   session_id: string
+  /** Renderer the server wants this client to use, when it has an opinion.
+   * Absent means "keep whatever you already do" (the VRM path today). */
+  renderer?: AvatarRendererKind
 }
 
 export interface ChatMessage {
@@ -79,6 +82,55 @@ export interface VrmModelMessage {
   url: string
 }
 
+// ── Renderer-neutral avatar family (Phase 1 contract) ────────────────────────
+//
+// Mirrors the payloads built in `core/avatar_contract.py`. A renderer that is not
+// VRM (a PSD2Live rig today) is driven by these; the `vrm_*` shapes above stay
+// exactly as they are for the legacy path. Nothing dispatches them yet — Phase 3
+// does, behind the capability handshake. `restore: true` carries the same meaning
+// as it does on the VRM replay: this is the current state, not a new transition.
+
+/** Renderer kinds the neutral family defines. Only PSD2Live's `p2lrt` so far. */
+export type AvatarRendererKind = 'p2lrt'
+
+export interface AvatarModelMessage {
+  type: 'avatar_model'
+  kind: AvatarRendererKind
+  name: string
+  url: string
+  /** Content hash for client-cache validation, when the server has one. */
+  hash?: string
+  /** Logical Karada state (`idle`, `think`, `touch`, `write`, `talk`, `skin_change`) -> p2l clip ID. */
+  clip_map: Record<string, string>
+  /** Logical expression name -> p2l expression ID. */
+  expression_map: Record<string, string>
+  restore?: boolean
+}
+
+/** One clip, addressed by rig clip ID instead of a `.fbx.json` descriptor. */
+export interface AvatarClipMessage {
+  type: 'avatar_clip'
+  state: string
+  clip_id: string
+  started_at: number
+  /** p2l priority layer, 0..15 (`p2l_play_layer`). */
+  layer: number
+  restore?: boolean
+}
+
+/** One expression, addressed by p2l expression ID; several may be active at once. */
+export interface AvatarExpressionMessage {
+  type: 'avatar_expression'
+  id: string
+  /** 0..1, as in `core.avatar_contract`. */
+  intensity: number
+  restore?: boolean
+}
+
+export interface AvatarExpressionClearMessage {
+  type: 'avatar_expression_clear'
+}
+
 export interface TtsPlayMessage {
   type: 'tts-play'
   url: string
@@ -108,6 +160,10 @@ export type ServerMessage =
   | VrmExpressionSetMessage
   | VrmExpressionClearMessage
   | VrmModelMessage
+  | AvatarModelMessage
+  | AvatarClipMessage
+  | AvatarExpressionMessage
+  | AvatarExpressionClearMessage
   | TtsPlayMessage
 
 // ── Client → server ──────────────────────────────────────────────────────────
@@ -117,6 +173,10 @@ export interface HelloMessage {
   client_type: string
   capabilities?: string[]
   has_assets?: string[]
+  /** Renderer kinds this client can draw, e.g. `['p2lrt']`. Absent means the
+   * legacy VRM path only. This is the kill switch: the server picks a renderer
+   * per session from this list and never has to cut every client over at once. */
+  avatar_capabilities?: AvatarRendererKind[]
 }
 
 export interface UserTextMessage {
