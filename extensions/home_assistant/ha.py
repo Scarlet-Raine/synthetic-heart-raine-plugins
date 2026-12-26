@@ -864,9 +864,14 @@ class HomeAssistant:
         patterns = self._awareness_patterns()
         if not states or not patterns:
             return ""
+        excluded = _cfg_list("HASS_AWARENESS_EXCLUDE", "")
         pieces: List[str] = []
         for entity_id in sorted(states):
             if not any(fnmatch(entity_id, pattern) for pattern in patterns):
+                continue
+            # Applied after the include match, so one noisy entity can go without
+            # narrowing a broad pattern such as 'binary_sensor.*'.
+            if excluded and any(fnmatch(entity_id, pattern) for pattern in excluded):
                 continue
             item = states.get(entity_id) or {}
             value = item.get("state")
