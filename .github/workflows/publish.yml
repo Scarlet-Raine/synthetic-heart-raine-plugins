@@ -163,7 +163,8 @@ jobs:
         run: |
           cd "$SYNTH_CORE"
           uv sync --frozen
-          uv run pytest -q -c "$GITHUB_WORKSPACE/pytest.ini" --rootdir "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/ext_tests" "$GITHUB_WORKSPACE/extensions"
+          # Core does not install the encrypted SDK bundled by the Chutes extension.
+          uv run --frozen --with chutes-e2ee==0.1.0 --with pqcrypto==0.4.0 pytest -q -c "$GITHUB_WORKSPACE/pytest.ini" --rootdir "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/ext_tests" "$GITHUB_WORKSPACE/extensions"
 
       - name: Build the packages and the catalog
         env:
