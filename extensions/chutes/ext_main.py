@@ -2,6 +2,10 @@
 
 import asyncio
 import base64
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
+import hashlib
+import os
 import json
 from pathlib import Path
 
@@ -62,18 +66,108 @@ def reasoning(body, effort):
         body["reasoning_effort"] = "high" if effort == "medium" else effort
 
 
+_worker = ContextVar("worker", default=None)
+_salt = os.urandom(16)
+_active = None
+
+
+class ObservedHTTP(httpx.AsyncHTTPTransport):
+    async def handle_async_request(self, request):
+        if request.method == "POST":
+            instance = request.headers.get("X-Instance-Id")
+            if (
+                request.url != httpx.URL(transport.E2EE_API_BASE + "/e2e/invoke")
+                or not instance
+            ):
+                raise RuntimeError("Unexpected Chutes invocation route")
+            _worker.set(
+                hashlib.blake2b(instance.encode(), key=_salt, digest_size=8).hexdigest()
+            )
+        elif not (
+            request.method == "GET"
+            and (
+                request.url == httpx.URL(transport.DEFAULT_BASE_URL + "/models")
+                or (
+                    request.url.scheme == "https"
+                    and request.url.host == "api.chutes.ai"
+                    and request.url.port in (None, 443)
+                    and request.url.path.startswith("/e2e/instances/")
+                )
+            )
+        ):
+            raise RuntimeError("Unexpected Chutes discovery route")
+        return await super().handle_async_request(request)
+
+
+async def retire():
+    global _active
+    current, _active = _active, None
+    if current and not current.users:
+        await current.client.aclose()
+
+
+class Session:
+    def __init__(self, key, model):
+        self.key = key
+        self.model = model
+        self.users = 0
+        wire = transport.build_async_e2ee_transport(
+            key, inner=ObservedHTTP(trust_env=False)
+        )
+        if wire is None:
+            raise RuntimeError("Missing encrypted transport")
+        self.client = httpx.AsyncClient(transport=wire, timeout=300, trust_env=False)
+
+
+@asynccontextmanager
+async def lease(key, encrypted, model):
+    # Single extension event loop. Never close another task's in-flight call.
+    global _active
+    if not isinstance(encrypted, bool):
+        raise ValueError("Missing encryption choice")
+    if not encrypted:
+        await retire()
+        async with httpx.AsyncClient(timeout=300, trust_env=False) as client:
+            yield client
+        return
+    while _active and (_active.key != key or _active.model != model):
+        await retire()
+    if _active is None:
+        _active = Session(key, model)
+    current = _active
+    current.users += 1
+    try:
+        yield current.client
+    except BaseException:
+        if current is _active:
+            _active = None
+        raise
+    finally:
+        current.users -= 1
+        if current is not _active and not current.users:
+            await current.client.aclose()
+
+
 async def complete(key, encrypted, body):
-    wire = transport.build_async_e2ee_transport(key) if encrypted else None
-    async with httpx.AsyncClient(
-        transport=wire, timeout=300, trust_env=False
-    ) as client:
+    token = _worker.set(None)
+    try:
+        return await _complete(key, encrypted, body)
+    finally:
+        _worker.reset(token)
+
+
+async def _complete(key, encrypted, body):
+    async with lease(key, encrypted, body["model"]) as client:
         response = await client.post(
             transport.DEFAULT_BASE_URL + "/chat/completions",
             headers={"Authorization": "Bearer " + key},
             json=body,
         )
         response.raise_for_status()
-        data = response.json()
+        return _parse_completion(response.json(), body, encrypted)
+
+
+def _parse_completion(data, body, encrypted):
     choice = data["choices"][0]
     message = choice["message"]
     content = message.get("content") or ""
@@ -99,6 +193,7 @@ async def complete(key, encrypted, body):
         counts["cached_tokens"] = cached
     return {
         "content": content,
+        "cache_worker": _worker.get() if encrypted else None,
         "model": body["model"],
         "usage": counts,
         "finish_reason": choice.get("finish_reason") or "stop",
@@ -211,4 +306,7 @@ async def main(ctx):
             protocol="chutes",
             subsystem_map={"cortex": True, "vision": True},
         )
-    await ctx.stopping.wait()
+    try:
+        await ctx.stopping.wait()
+    finally:
+        await retire()

@@ -6,6 +6,16 @@ author = "Scarlet-Raine"
 description = "Pinned Chutes inference for Cortex and Iris with optional end-to-end encryption."
 
 [[changelog]]
+version = "0.1.2"
+date = "2026-12-27"
+notes = ["Prefer the previous encrypted worker when offered again on refresh; retain provider fallback order otherwise."]
+
+[[changelog]]
+version = "0.1.1"
+date = "2026-12-27"
+notes = ["Reuse encrypted clients and report ephemeral instance aliases for cache diagnostics."]
+
+[[changelog]]
 version = "0.1.0"
 date = "2026-12-25"
 notes = ["Extract the Chutes provider from Synthetic Heart #441, with strict model selection and optional E2EE."]

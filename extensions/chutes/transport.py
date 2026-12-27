@@ -245,13 +245,49 @@ def _patch_model_map_discovery(transport: Any, catalogue_base: str) -> None:
         }
         discovery._model_map_loaded_at = time.time()
 
-    discovery._maybe_refresh_model_map_async = refresh
+    # Cold concurrent requests must not race to replace the SDK discovery
+    # cache. Queue only discovery, never inference. The SDK still obtains a
+    # separate result for every call; never memoize an individual result.
+    import asyncio
+
+    discovery_lock = asyncio.Lock()
+    get_next = discovery.get_nonce_async
+    # Per transport and chute, prefer a previous worker only when it is offered
+    # again. Keep complete fresh SDK records together and all alternatives intact.
+    fetch = getattr(discovery, "_fetch_instances_async", None)
+    preferred: dict[str, str] = {}
+    if fetch is not None:
+
+        async def ordered_fetch(chute_id: str, client: Any) -> Any:
+            result = await fetch(chute_id, client)
+            previous = preferred.get(chute_id)
+            if previous:
+                result.instances.sort(key=lambda item: item.instance_id != previous)
+            return result
+
+        discovery._fetch_instances_async = ordered_fetch
+
+    async def serialized_refresh(client: Any) -> None:
+        async with discovery_lock:
+            await refresh(client)
+
+    async def serialized_next(chute_id: str, client: Any) -> Any:
+        async with discovery_lock:
+            result = await get_next(chute_id, client)
+            if fetch is not None:
+                preferred[chute_id] = result[0].instance_id
+            return result
+
+    discovery._maybe_refresh_model_map_async = serialized_refresh
+    discovery.get_nonce_async = serialized_next
 
 
 def build_async_e2ee_transport(
     api_key: str,
     api_base: str | None = None,
     catalogue_base: str | None = None,
+    *,
+    inner: Any = None,
 ) -> Any:
     """Build the official async httpx transport for ``/e2e/invoke``.
 
@@ -276,7 +312,7 @@ def build_async_e2ee_transport(
     except ImportError as exc:
         raise RuntimeError(_PACKAGE_HINT) from exc
     transport = AsyncChutesE2EETransport(
-        api_key=api_key, api_base=(api_base or E2EE_API_BASE)
+        api_key=api_key, api_base=(api_base or E2EE_API_BASE), inner=inner
     )
     _patch_model_map_discovery(transport, catalogue_base or DEFAULT_BASE_URL)
     return transport
