@@ -1,0 +1,28 @@
+schema = 1
+[extension]
+id = "scarlet-raine/local_library"
+name = "Local Library"
+author = "Scarlet-Raine"
+description = "Local text and Markdown search with optional document references in conversations."
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-28"
+notes = ["Initial extension with local search and revision-specific sharing."]
+[compat]
+core_api = ">=0.1,<1"
+[entry]
+module = "ext_main"
+function = "main"
+[provides.web]
+static = "web"
+routes = true
+same_origin = true
+[[provides.ui]]
+slot = "more"
+id = "local_library"
+title = "Local Library"
+icon = "📚"
+presentation = "frame"
+[permissions]
+reads_text = true
+capabilities = ["prompt.contribute", "turn.read_text", "commands.register", "web.static", "web.routes", "web.origin"]
