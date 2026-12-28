@@ -18,6 +18,8 @@ from the encrypted ``external_endpoints.api_key_enc`` column.
 
 from __future__ import annotations
 
+from contextvars import ContextVar
+from contextlib import contextmanager
 from typing import Any, Iterable
 from urllib.parse import urlparse
 
@@ -211,6 +213,68 @@ def e2ee_transport_available() -> bool:
         return False
 
 
+class Affinity:
+    """One client/chute. Score only completed requests with comparable prefixes."""
+
+    def __init__(self):
+        self.pins = {}
+        self.history = {}
+
+    def order(self, instances, route):
+        eligible = [i for i in instances if i.nonces]
+        if not eligible:
+            return
+
+        def rank(item):
+            worker = item.instance_id
+            _, misses, score = self.history.get((route, worker), (None, 0, 0))
+            # Keep useful pins. Prefer unoccupied workers for a new route.
+            occupied = sum(
+                w == worker for other, w in self.pins.items() if other != route
+            )
+            return misses >= 2, self.pins.get(route) != worker, occupied, -score
+
+        best = min(eligible, key=rank)
+        instances.sort(key=lambda i: i is not best)
+
+    def record(self, route, worker, prefix, cached):
+        key = route, worker
+        prior, misses, score = self.history.get(key, (None, 0, 0))
+        if prior == prefix and prefix and type(cached) is int and cached >= 0:
+            misses = 0 if cached else misses + 1
+            score = 0.75 * score + (1 if cached else -1)
+        elif prior != prefix:
+            misses = 0
+        self.history.pop(key, None)
+        self.history[key] = prefix, misses, score
+        if len(self.history) > 64:
+            del self.history[next(iter(self.history))]
+
+
+class Trial:
+    def __init__(self, route, prefix):
+        self.route, self.prefix = route, prefix
+        self.choice = None
+
+    def report(self, cached):
+        if self.choice:
+            policy, worker = self.choice
+            policy.record(self.route, worker, self.prefix, cached)
+
+
+_trial = ContextVar("route_trial", default=None)
+
+
+@contextmanager
+def route_scope(route, prefix):
+    trial = Trial(route, prefix)
+    token = _trial.set(trial)
+    try:
+        yield trial
+    finally:
+        _trial.reset(token)
+
+
 def _patch_model_map_discovery(transport: Any, catalogue_base: str) -> None:
     """Point 0.1.0's model-name -> chute_id lookup at the public catalogue.
 
@@ -255,14 +319,18 @@ def _patch_model_map_discovery(transport: Any, catalogue_base: str) -> None:
     # Per transport and chute, prefer a previous worker only when it is offered
     # again. Keep complete fresh SDK records together and all alternatives intact.
     fetch = getattr(discovery, "_fetch_instances_async", None)
-    preferred: dict[str, str] = {}
+    policies = {}
+
+    def order(chute_id, instances):
+        trial = _trial.get()
+        policy = policies.setdefault(chute_id, Affinity())
+        policy.order(instances, trial.route if trial else "default")
+
     if fetch is not None:
 
         async def ordered_fetch(chute_id: str, client: Any) -> Any:
             result = await fetch(chute_id, client)
-            previous = preferred.get(chute_id)
-            if previous:
-                result.instances.sort(key=lambda item: item.instance_id != previous)
+            order(chute_id, result.instances)
             return result
 
         discovery._fetch_instances_async = ordered_fetch
@@ -273,9 +341,17 @@ def _patch_model_map_discovery(transport: Any, catalogue_base: str) -> None:
 
     async def serialized_next(chute_id: str, client: Any) -> Any:
         async with discovery_lock:
+            pool = getattr(discovery, "_nonce_cache", {}).get(chute_id)
+            if fetch is not None and pool and not pool.expired:
+                order(chute_id, pool.instances)
             result = await get_next(chute_id, client)
             if fetch is not None:
-                preferred[chute_id] = result[0].instance_id
+                policy = policies.setdefault(chute_id, Affinity())
+                trial = _trial.get()
+                worker = result[0].instance_id
+                policy.pins[trial.route if trial else "default"] = worker
+                if trial:
+                    trial.choice = policy, worker
             return result
 
     discovery._maybe_refresh_model_map_async = serialized_refresh
