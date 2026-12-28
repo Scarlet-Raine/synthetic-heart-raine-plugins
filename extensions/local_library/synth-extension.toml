@@ -3,7 +3,11 @@ schema = 1
 id = "scarlet-raine/local_library"
 name = "Local Library"
 author = "Scarlet-Raine"
-description = "Local text and Markdown search with optional document references in conversations."
+description = "Give SyntH a reference library without turning documents into personal memories. Import notes, lorebooks or manuals as .txt or .md files under More > Local Library. Search them yourself, or let SyntH automatically look up relevant passages as you chat. Choose access per server document: no automatic lookup, WebUI only or all interfaces, including public groups. Search runs locally. Matching excerpts used in replies go to your chat provider."
+[[changelog]]
+version = "0.1.1"
+date = "2026-12-28"
+notes = ["Expanded the catalog description to explain file formats, automatic lookup and sharing permissions."]
 [[changelog]]
 version = "0.1.0"
 date = "2026-12-28"
