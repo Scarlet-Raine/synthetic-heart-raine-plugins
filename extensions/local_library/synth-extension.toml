@@ -23,6 +23,9 @@ id = "local_library"
 title = "Local Library"
 icon = "📚"
 presentation = "frame"
+[python]
+requirements = ["numpy>=1.26,<3", "onnxruntime>=1.18,<2", "tokenizers>=0.20,<1"]
+
 [permissions]
 reads_text = true
 capabilities = ["prompt.contribute", "turn.read_text", "commands.register", "web.static", "web.routes", "web.origin"]
