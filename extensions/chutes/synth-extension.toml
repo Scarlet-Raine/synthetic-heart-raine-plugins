@@ -6,6 +6,16 @@ author = "Scarlet-Raine"
 description = "Pinned Chutes inference for Cortex and Iris with optional end-to-end encryption."
 
 [[changelog]]
+version = "0.1.4"
+date = "2026-12-28"
+notes = ["Use a single encrypted worker preference for opted-in shared Grillo prompts; retain separate preferences on older layouts."]
+
+[[changelog]]
+version = "0.1.3"
+date = "2026-12-27"
+notes = ["Trial: prefer separate offered workers by encrypted request family and reduce preference after repeated comparable cache misses."]
+
+[[changelog]]
 version = "0.1.2"
 date = "2026-12-27"
 notes = ["Prefer the previous encrypted worker when offered again on refresh; retain provider fallback order otherwise."]

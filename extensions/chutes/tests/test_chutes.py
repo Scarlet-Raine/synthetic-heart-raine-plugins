@@ -350,3 +350,81 @@ async def test_sdk_discovery_serialized_not_invocation(app):
         a, b = await asyncio.gather(resolve(), resolve())
     assert a is not b and calls == ["mock", "mock"]
     assert fetches == ["/v1/models"]
+
+
+async def test_route_split_live_pool_and_retention(app):
+    import httpx
+
+    wire = app.transport.build_async_e2ee_transport(KEY)
+    d = wire._discovery
+    calls = []
+
+    async def serve(req):
+        calls.append(req.url.path)
+        return httpx.Response(
+            200,
+            json={
+                "instances": [
+                    dict(
+                        instance_id=i,
+                        e2e_pubkey="fixture",
+                        nonces=[f"{i}{n}" for n in range(10)],
+                    )
+                    for i in "abc"
+                ]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+
+        async def take(route, cached):
+            with app.transport.route_scope(route, b"prefix") as trial:
+                instance, ticket = await d.get_nonce_async("one", client)
+                trial.report(cached)
+                return instance.instance_id, ticket
+
+        try:
+            pairs = await asyncio.gather(
+                take("chat", 0),
+                take("notes", 0),
+                take("chat", 400),
+                take("notes", 0),
+                take("notes", 0),
+                take("notes", 0),
+                take("chat", 400),
+            )
+            assert [i for i, _ in pairs] == list("ababbca")
+            assert len(set(pairs)) == 7 and len(calls) == 1
+        finally:
+            await wire.aclose()
+
+
+def test_system_routes_and_miss_guards(app):
+    for head, route in [
+        ("GRILLO INTERNAL MODE:", "internal"),
+        ("Write each message in the language", "outbound"),
+        ("You extract TEMPORAL", "notes"),
+        ("This is a Recon prompt", "recon"),
+        ("hello", "chat"),
+    ]:
+        body = {"messages": [{"role": "system", "content": head + "a" * 5000}]}
+        name, fp = app.route_for(body)
+        assert name == route and len(fp) == 16
+        body["messages"][0]["role"] = "user"
+        assert app.route_for(body) == ("default", None)
+    a = app.transport.Affinity()
+    for prefix, cached in [(b"x", 0), (b"y", 0), (b"y", None), (b"y", 0), (b"y", 100)]:
+        a.record("chat", "a", prefix, cached)
+        assert a.history["chat", "a"][1] < 2
+    assert a.history["chat", "a"][1] == 0
+
+
+def test_shared_grillo_only_on_new_header(app):
+    def routed(head):
+        return app.route_for({"messages": [{"role": "system", "content": head}]})
+
+    intro = "GRILLO: Only outbound may send. " + "x" * 5000
+    assert routed(intro + " GRILLO INTERNAL MODE:")[0] == "grillo"
+    assert routed(intro + " GRILLO INTERNAL MODE:") == routed(intro + " OUTBOUND:")
+    assert routed("GRILLO INTERNAL MODE:")[0] == "internal"
+    assert routed("ordinary " + intro)[0] == "chat"

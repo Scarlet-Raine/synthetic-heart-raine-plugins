@@ -10,3 +10,11 @@ This is the extension version of Scarlet-Raine's [Synthetic Heart #441](https://
 `CHUTES_E2EE` defaults to **on**. Every operation checks the current catalog. Encrypted requests require `confidential_compute: true` and use the bundled official `chutes-e2ee` transport. There is no plaintext retry. The catalog flag is not an independent hardware attestation: the transport does not verify a TEE quote by default. Switching this setting off deliberately permits ordinary HTTPS inference. Aggregate aliases and missing pins are rejected even in that mode.
 
 The SDK returns one completed response rather than progressive tokens. Large inline chat payloads are subject to the Core RPC limit; use the Iris file path for images. When disabling or removing the extension, switch engines first; the `chutes` protocol does not fall back to OpenAI.
+
+### Shared Grillo trial (0.1.4)
+
+When Core emits the common Grillo system header, internal and observer calls share one worker preference and comparable-prefix score. Existing prompts keep the 0.1.3 split. This changes neither permissions nor the encrypted payload and makes no refresh requests.
+
+### Encrypted route affinity trial (0.1.3)
+
+One client per credential and model. Chat, Recon, internal beats, outbound beats and temporal extraction prefer separate offered instances when possible. Classification uses only the first system message. After two explicit misses following a matching prefix on that route and instance, prefer an alternative if available. The process keeps keyed fingerprints of the first 4,000 system characters, not prompt bodies. Unreported counts do not count as misses. No extra inference or keepalives. Crowded or single-instance offers may share workers. Reinstall 0.1.2 to restore single-worker preference.

@@ -148,10 +148,47 @@ async def lease(key, encrypted, model):
             await current.client.aclose()
 
 
+def route_for(body):
+    messages = body.get("messages") or []
+    first = messages[0] if isinstance(messages, list) and messages else None
+    if not isinstance(first, dict) or first.get("role") != "system":
+        return "default", None
+    text = first.get("content")
+    if not isinstance(text, str):
+        return "default", None
+    route = next(
+        (
+            name
+            for head, name in (
+                ("This is a Recon prompt", "recon"),
+                ("You extract TEMPORAL", "notes"),
+                ("GRILLO: Only outbound may send. ", "grillo"),
+                ("GRILLO INTERNAL MODE:", "internal"),
+                ("Write each message in the language", "outbound"),
+            )
+            if text.startswith(head)
+        ),
+        "chat",
+    )
+    digest = (
+        hashlib.blake2b(
+            text[:4000].encode("utf-8", "surrogatepass"), key=_salt, digest_size=16
+        ).digest()
+        if len(text) >= 4000
+        else None
+    )
+    return route, digest
+
+
 async def complete(key, encrypted, body):
     token = _worker.set(None)
     try:
-        return await _complete(key, encrypted, body)
+        if not encrypted:
+            return await _complete(key, encrypted, body)
+        with transport.route_scope(*route_for(body)) as trial:
+            answer = await _complete(key, encrypted, body)
+            trial.report(answer["usage"].get("cached_tokens"))
+            return answer
     finally:
         _worker.reset(token)
 
